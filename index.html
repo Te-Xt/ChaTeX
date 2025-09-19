@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Messenger Mockup — Chat + Math + Export (fixed)</title>
+
+  <!-- KaTeX CSS (for math rendering) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+
+  <style>
+    /* ... (same CSS as before) ... */
+    :root{
+      --bg: #f1f4f8;
+      --card-bg: #ffffff;
+      --sender: #0b84ff;
+      --receiver: #e6e9ee;
+      --text-dark: #222;
+      --muted: #6b7280;
+      --radius: 14px;
+      --card-width: min(720px, 96%);
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg, var(--bg), #eef2f7 120%);
+      color:var(--text-dark);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    .wrap {
+      min-height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:28px 12px;
+      box-sizing:border-box;
+    }
+
+    .card {
+      width:var(--card-width);
+      background:var(--card-bg);
+      border-radius:16px;
+      box-shadow: 0 8px 30px rgba(17,24,39,0.08);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+      max-height:90vh;
+    }
+
+    .header {
+      padding:16px 18px;
+      border-bottom: 1px solid #eef2f7;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .title {
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+    }
+
+    .title h1{
+      margin:0;
+      font-size:16px;
+      font-weight:600;
+    }
+
+    .subtitle {
+      margin:0;
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    .controls {
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .btn {
+      background: #111827;
+      color:white;
+      border: none;
+      padding:8px 11px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+      font-size:13px;
+    }
+    .btn.secondary {
+      background:transparent;
+      color:var(--text-dark);
+      border:1px solid #e6e9ee;
+    }
+
+    /* messages area */
+    .messages-wrap {
+      padding:18px;
+      overflow:auto;
+      background: linear-gradient(180deg, rgba(0,0,0,0.01), transparent);
+      flex:1 1 auto;
+    }
+
+    .messages {
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    /* message bubble common */
+    .msg {
+      max-width:78%;
+      padding:10px 12px;
+      border-radius:12px;
+      box-shadow: 0 4px 14px rgba(10,11,13,0.04);
+      position:relative;
+      word-break:break-word;
+      font-size:14px;
+      line-height:1.32;
+      opacity:0;
+      transform: translateY(6px);
+      transition: all 260ms cubic-bezier(.2,.9,.3,1);
+    }
+
+    .msg.show {
+      opacity:1;
+      transform: translateY(0);
+    }
+
+    .msg .ts {
+      display:block;
+      margin-top:8px;
+      font-size:11px;
+      color:var(--muted);
+    }
+
+    .msg.receiver {
+      align-self:flex-start;
+      background:var(--receiver);
+      color:var(--text-dark);
+      border-bottom-left-radius:6px;
+      border-bottom-right-radius:12px;
+      border-top-right-radius:12px;
+      border-top-left-radius:12px;
+    }
+
+    .msg.sender {
+      align-self:flex-end;
+      background:var(--sender);
+      color:white;
+      border-bottom-right-radius:6px;
+      border-top-left-radius:12px;
+      border-top-right-radius:12px;
+      border-bottom-left-radius:12px;
+    }
+
+    /* math content often needs resetting to match bubble */
+    .msg .katex {
+      font-size:1rem;
+    }
+
+    /* footer / input */
+    .footer {
+      padding:12px;
+      border-top:1px solid #eef2f7;
+      display:flex;
+      gap:12px;
+      align-items:flex-end;
+      flex-wrap:wrap;
+      background:linear-gradient(180deg, transparent, rgba(0,0,0,0.01));
+    }
+
+    .left-col {
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .input-area {
+      flex:1 1 480px;
+      display:flex;
+      gap:8px;
+      align-items:flex-end;
+    }
+
+    textarea {
+      resize:vertical;
+      min-height:48px;
+      max-height:180px;
+      padding:8px 10px;
+      border-radius:10px;
+      border:1px solid #e6e9ee;
+      font-size:14px;
+      font-family:inherit;
+      flex:1 1 auto;
+      outline:none;
+    }
+    textarea:focus {
+      box-shadow:0 0 0 3px rgba(11,132,255,0.12);
+      border-color: rgba(11,132,255,0.28);
+    }
+
+    .meta {
+      display:flex;
+      gap:8px;
+      align-items:center;
+      font-size:13px;
+      color:var(--muted);
+    }
+
+    .radio-group {
+      display:flex;
+      gap:6px;
+      align-items:center;
+      background:transparent;
+      padding:4px;
+    }
+
+    label.inline {
+      display:inline-flex;
+      gap:6px;
+      align-items:center;
+      cursor:pointer;
+      user-select:none;
+      padding:6px 8px;
+      border-radius:8px;
+      border:1px solid transparent;
+    }
+    label.inline input[type="radio"] { accent-color: #0b84ff; }
+    label.inline input[type="checkbox"] { accent-color: #0b84ff; }
+    label.inline:focus-within { outline: 2px solid rgba(11,132,255,0.16); }
+
+    .small {
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    .right-actions {
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .format-menu {
+      display:flex;
+      gap:6px;
+      align-items:center;
+      background:#fff;
+      border-radius:8px;
+      padding:6px;
+      border:1px solid #eef2f7;
+    }
+
+    .toast {
+      position:fixed;
+      right:18px;
+      bottom:18px;
+      background:#111827;
+      color:white;
+      padding:10px 14px;
+      border-radius:10px;
+      box-shadow: 0 6px 30px rgba(2,6,23,0.32);
+      font-size:13px;
+      opacity:0;
+      transform: translateY(10px);
+      transition:all 260ms ease;
+      z-index:60;
+    }
+    .toast.show{
+      opacity:1;
+      transform: translateY(0);
+    }
+
+    /* modal (format chooser) */
+    .modal-backdrop {
+      position:fixed;
+      inset:0;
+      background:rgba(3,7,18,0.4);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index:80;
+      padding:20px;
+    }
+    .modal-backdrop.show { display:flex; }
+
+    .modal {
+      width: min(520px, 96%);
+      background:white;
+      border-radius:12px;
+      padding:18px;
+      box-shadow: 0 20px 50px rgba(2,6,23,0.3);
+    }
+    .modal h3 { margin:0 0 8px 0; font-size:16px; }
+    .modal p { margin:0 0 12px 0; color:var(--muted); font-size:13px; }
+    .modal .modal-row { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+    .modal .modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+
+    /* small responsive tweaks */
+    @media (max-width:640px){
+      .btn { padding:8px 10px; font-size:13px; }
+      .title h1 { font-size:15px; }
+      .messages { gap:10px; }
+      .msg { max-width:86%; font-size:15px; }
+      .footer { padding:10px; }
+    }
+
+    /* accessibility focus */
+    .btn:focus, .format-menu button:focus { outline:3px solid rgba(11,132,255,0.12); outline-offset:2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="application" aria-label="Messenger mockup">
+      <div class="header">
+        <div class="title">
+          <h1>Conversation</h1>
+          <p class="subtitle" id="subhdr">Interactive mock chat — supports LaTeX math (KaTeX)</p>
+        </div>
+        <div class="controls" aria-hidden="false">
+          <div class="format-menu" role="toolbar" aria-label="Quick actions">
+            <button class="btn secondary" id="btn-sample" title="Insert random sample">Insert Sample</button>
+            <button class="btn secondary" id="btn-clear" title="Clear messages">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="messages-wrap" id="messages-wrap" aria-live="polite" aria-atomic="false">
+        <div class="messages" id="messages" role="list">
+          <!-- messages go here -->
+        </div>
+      </div>
+
+      <div class="footer">
+        <div class="input-area" style="min-width:0;">
+          <textarea id="msg-input" aria-label="Message input" placeholder="Type a message or LaTeX (e.g. \\frac{a}{b})"></textarea>
+
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+            <div class="meta radio-group" role="radiogroup" aria-label="Choose sender">
+              <label class="inline" title="Receiver (left)">
+                <input type="radio" name="side" value="receiver" checked aria-checked="true" />
+                <span class="small">Receiver</span>
+              </label>
+              <label class="inline" title="Sender (right)">
+                <input type="radio" name="side" value="sender" aria-checked="false"/>
+                <span class="small">Sender</span>
+              </label>
+            </div>
+
+            <label class="inline" title="Math mode">
+              <input type="checkbox" id="math-mode" />
+              <span class="small">Math mode</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="right-actions">
+          <button class="btn" id="btn-add" aria-label="Add message">Add Message</button>
+          <button class="btn secondary" id="btn-export" aria-haspopup="dialog" aria-controls="export-modal">Export</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for export options -->
+  <div class="modal-backdrop" id="export-modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal" role="document">
+      <h3>Export conversation</h3>
+      <p>Choose format and options. The exported image will include header and full conversation (not just the visible area).</p>
+
+      <div class="modal-row">
+        <label class="inline" title="Choose format">
+          <input type="radio" name="export-format" value="png" checked />
+          <span class="small">PNG</span>
+        </label>
+        <label class="inline">
+          <input type="radio" name="export-format" value="jpg" />
+          <span class="small">JPG</span>
+        </label>
+        <label class="inline">
+          <input type="radio" name="export-format" value="eps" />
+          <span class="small">EPS (raster inside EPS)</span>
+        </label>
+      </div>
+
+      <div class="modal-row" id="jpg-row" style="align-items:center;">
+        <label class="small" for="jpg-quality">JPG quality</label>
+        <input id="jpg-quality" type="range" min="0.5" max="1" step="0.05" value="0.9" />
+        <span id="jpg-val" class="small" style="min-width:40px;text-align:right">0.90</span>
+      </div>
+
+      <div class="modal-row">
+        <label class="small">Scale (device pixel ratio multiplier)</label>
+        <select id="export-scale" class="small" style="padding:6px;border-radius:8px;border:1px solid #eef2f7;">
+          <option value="1">1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2" selected>2×</option>
+          <option value="3">3×</option>
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn secondary" id="export-cancel">Cancel</button>
+        <button class="btn" id="export-go">Export</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Libraries: KaTeX then html2canvas -->
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+  <script>
+    /*
+      Messenger Mockup JS (fixed)
+      - Ensures KaTeX is loaded before use
+      - Graceful fallback when katex is unavailable
+    */
+
+    (function(){
+      // Wait until DOM is ready; KaTeX script loaded above so katex should be defined
+      document.addEventListener('DOMContentLoaded', initApp);
+
+      function initApp(){
+        // Verify katex is available
+        const hasKatex = typeof katex !== 'undefined';
+        if (!hasKatex){
+          // Show a visible note in subtitle
+          const sub = document.getElementById('subhdr');
+          sub.textContent = 'KaTeX not loaded — math rendering unavailable (will show raw LaTeX)';
+          console.warn('KaTeX not found. Math mode will show raw LaTeX text.');
+        }
+
+        // Elements
+        const messagesEl = document.getElementById('messages');
+        const messagesWrap = document.getElementById('messages-wrap');
+        const input = document.getElementById('msg-input');
+        const addBtn = document.getElementById('btn-add');
+        const sampleBtn = document.getElementById('btn-sample');
+        const clearBtn = document.getElementById('btn-clear');
+        const toast = document.getElementById('toast');
+        const exportBtn = document.getElementById('btn-export');
+        const exportModal = document.getElementById('export-modal');
+        const exportGo = document.getElementById('export-go');
+        const exportCancel = document.getElementById('export-cancel');
+        const jpgQuality = document.getElementById('jpg-quality');
+        const jpgVal = document.getElementById('jpg-val');
+        const exportScale = document.getElementById('export-scale');
+
+        // Sample texts (edit these arrays to change samples)
+        const sampleReceiver = [
+          "Hey! How are you doing?",
+          "Sounds good — let's plan for tomorrow.",
+          "Can you share the document?",
+          "I think the answer is 42.",
+          "Here's a quick note:\nRemember to check the links.",
+          "I will be on a call at 3pm.",
+          "Nice work on the last task!",
+          "Shall we meet in 10 minutes?"
+        ];
+        const sampleSender = [
+          "Thanks! I'll send it shortly.",
+          "That works for me.",
+          "I'll confirm and get back to you.",
+          "Great idea — let's do that!",
+          "Please see below:\n1. Item A\n2. Item B",
+          "On it. Give me 15 minutes.",
+          "What do you think about x = y + z?",
+          "I'll attach the files now."
+        ];
+
+        // LaTeX samples (edit to add more)
+        const latexSamples = [
+          "\\frac{a}{b} = c",
+          "E = mc^2",
+          "\\int_{0}^{\\infty} e^{-x} \\,dx = 1",
+          "\\sum_{n=1}^\\infty \\frac{1}{n^2} = \\frac{\\pi^2}{6}",
+          "f(x) = \\begin{cases} x^2 & x \\ge 0 \\\\ -x & x<0 \\end{cases}",
+          "\\nabla \\cdot \\mathbf{E} = \\frac{\\rho}{\\varepsilon_0}",
+          "P(A|B) = \\frac{P(B|A)P(A)}{P(B)}",
+          "\\sqrt{a^2 + b^2} = c"
+        ];
+
+        // Utility: show toast
+        let toastTimer = null;
+        function showToast(text, time = 3000){
+          toast.textContent = text;
+          toast.classList.add('show');
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            toast.classList.remove('show');
+          }, time);
+        }
+
+        // Helper: get selected side
+        function getSelectedSide(){
+          const r = document.querySelector('input[name="side"]:checked');
+          return r ? r.value : 'receiver';
+        }
+
+        // Create message element and append
+        function createMessageElement(contentHTML, side='receiver', timeStr=null){
+          const div = document.createElement('div');
+          div.className = 'msg ' + (side === 'sender' ? 'sender' : 'receiver');
+          div.setAttribute('role','listitem');
+
+          // message content
+          const inner = document.createElement('div');
+          inner.className = 'content';
+          inner.innerHTML = contentHTML;
+
+          // timestamp
+          const ts = document.createElement('span');
+          ts.className = 'ts';
+          ts.textContent = timeStr || formatTime(new Date());
+
+          div.appendChild(inner);
+          div.appendChild(ts);
+
+          // animate in
+          requestAnimationFrame(() => {
+            messagesEl.appendChild(div);
+            // small delay to trigger transition
+            requestAnimationFrame(() => div.classList.add('show'));
+            // scroll to bottom
+            scrollToBottomSmooth();
+          });
+
+          return div;
+        }
+
+        function formatTime(d){
+          const hh = String(d.getHours()).padStart(2,'0');
+          const mm = String(d.getMinutes()).padStart(2,'0');
+          return `${hh}:${mm}`;
+        }
+
+        function scrollToBottomSmooth(){
+          const el = messagesWrap;
+          el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        }
+
+        // Insert user message (handles math-mode)
+        function insertUserMessage(){
+          const raw = input.value.trim();
+          if (!raw){
+            showToast('Please enter a message before adding.', 2000);
+            input.focus();
+            return;
+          }
+
+          const side = getSelectedSide();
+          const math = document.getElementById('math-mode').checked;
+
+          if (math && hasKatex){
+            try {
+              let contentHTML = '';
+              let src = raw;
+              if (src.startsWith('$$') && src.endsWith('$$') && src.length > 4){
+                src = src.slice(2, -2);
+                contentHTML = katex.renderToString(src, { displayMode: true, throwOnError: false });
+              } else {
+                contentHTML = katex.renderToString(src, { displayMode: false, throwOnError: false });
+              }
+              createMessageElement(contentHTML, side, formatTime(new Date()));
+            } catch (err) {
+              console.error('KaTeX render error:', err);
+              const safe = escapeHtml(raw).replace(/\n/g,'<br>');
+              createMessageElement(safe + '<div style="color:#d97706;font-size:12px;margin-top:6px;">(KaTeX failed to render)</div>', side, formatTime(new Date()));
+            }
+          } else if (math && !hasKatex){
+            // Fallback: just show raw LaTeX in monospace with warning
+            const safe = '<pre style="white-space:pre-wrap;margin:0;font-family:monospace;background:rgba(0,0,0,0.02);padding:6px;border-radius:8px;">' + escapeHtml(raw) + '</pre>' +
+                         '<div style="color:#d97706;font-size:12px;margin-top:6px;">(KaTeX not loaded — showing raw LaTeX)</div>';
+            createMessageElement(safe, side, formatTime(new Date()));
+          } else {
+            const safe = escapeHtml(raw).replace(/\n/g,'<br>');
+            createMessageElement(safe, side, formatTime(new Date()));
+          }
+
+          input.value = '';
+          input.focus();
+        }
+
+        // Escape helper
+        function escapeHtml(s){
+          return s.replace(/[&<>"']/g, function(c){
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+          });
+        }
+
+        // Insert random sample into input (chooses text or latex depending on math-mode)
+        function insertRandomSample(){
+          const math = document.getElementById('math-mode').checked;
+          if (math){
+            const r = latexSamples[Math.floor(Math.random()*latexSamples.length)];
+            input.value = r;
+          } else {
+            const pool = sampleReceiver.concat(sampleSender);
+            const r = pool[Math.floor(Math.random()*pool.length)];
+            input.value = r;
+          }
+          input.focus();
+        }
+
+        // Clear all messages
+        function clearMessages(){
+          messagesEl.innerHTML = '';
+          showToast('Conversation cleared', 1600);
+        }
+
+        // Export logic (same as prior version)
+        async function exportConversation(format = 'png', options = { quality:0.9, scale:2 }){
+          const card = document.querySelector('.card');
+          const clone = card.cloneNode(true);
+
+          const off = document.createElement('div');
+          off.style.position = 'fixed';
+          off.style.left = '-10000px';
+          off.style.top = '0';
+          off.style.pointerEvents = 'none';
+          off.style.opacity = '0';
+          off.appendChild(clone);
+          document.body.appendChild(off);
+
+          const cloneMessagesWrap = clone.querySelector('#messages-wrap') || clone.querySelector('.messages-wrap');
+          const cloneMessages = clone.querySelector('#messages') || clone.querySelector('.messages');
+
+          const origMessages = messagesEl;
+          const naturalHeight = origMessages.scrollHeight;
+
+          if (cloneMessagesWrap) {
+            cloneMessagesWrap.style.height = naturalHeight + 'px';
+            cloneMessagesWrap.style.overflow = 'visible';
+          }
+
+          const scale = Number(options.scale) || 2;
+          const dpi = scale * (window.devicePixelRatio || 1);
+
+          try {
+            showToast('Rendering image, please wait...', 4500);
+
+            const canvas = await html2canvas(clone, {
+              backgroundColor: getComputedStyle(document.body).backgroundColor || '#ffffff',
+              scale: dpi,
+              useCORS: true,
+              logging: false,
+              windowWidth: clone.scrollWidth,
+              windowHeight: clone.scrollHeight
+            });
+
+            document.body.removeChild(off);
+
+            if (format === 'png'){
+              canvas.toBlob((blob) => {
+                triggerDownload(blob, 'conversation.png');
+                showToast('PNG ready');
+              }, 'image/png');
+            } else if (format === 'jpg' || format === 'jpeg'){
+              canvas.toBlob((blob) => {
+                triggerDownload(blob, 'conversation.jpg');
+                showToast('JPG ready');
+              }, 'image/jpeg', options.quality || 0.9);
+            } else if (format === 'eps'){
+              const jpegQuality = options.quality || 0.9;
+              const jpegDataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
+              const base64 = jpegDataUrl.split(',')[1];
+              const w = canvas.width;
+              const h = canvas.height;
+              const epsHeader = [
+                '%!PS-Adobe-3.0 EPSF-3.0',
+                '%%BoundingBox: 0 0 ' + w + ' ' + h,
+                '%%EndComments',
+                '/Data currentfile /ASCII85Decode filter def',
+                'gsave',
+                '0 0 translate',
+                w + ' ' + h + ' scale',
+                '/picstr ' + w + ' string def',
+                w + ' ' + h + ' 8 [' + w + ' 0 0 -' + h + ' 0 ' + h + ']',
+                '{ currentfile /ASCII85Decode filter } bind',
+                'false 3 colorimage',
+              ].join('\\n') + '\\n';
+              const binary = atob(base64);
+              function ascii85encode(bytesStr){
+                const bytes = [];
+                for (let i=0;i<bytesStr.length;i++) bytes.push(bytesStr.charCodeAt(i));
+                let out = '';
+                for (let i=0;i<bytes.length;i+=4){
+                  const chunk = bytes.slice(i, i+4);
+                  while(chunk.length < 4) chunk.push(0);
+                  const num = ((chunk[0]<<24) >>> 0) + ((chunk[1]<<16) >>> 0) + ((chunk[2]<<8) >>> 0) + (chunk[3] >>> 0);
+                  if (num === 0){
+                    out += 'z';
+                  } else {
+                    let chars = [];
+                    let tmp = num;
+                    for (let j=0;j<5;j++){
+                      chars.unshift(String.fromCharCode((tmp % 85) + 33));
+                      tmp = Math.floor(tmp / 85);
+                    }
+                    out += chars.join('');
+                  }
+                }
+                out += '~>';
+                return out;
+              }
+              const ascii85 = ascii85encode(binary);
+              const eps = epsHeader + ascii85 + '\\ngrestore\\nshowpage\\n';
+              const epsBlob = new Blob([eps], { type: 'application/postscript' });
+              triggerDownload(epsBlob, 'conversation.eps');
+              showToast('EPS ready');
+            } else {
+              showToast('Unknown format: ' + format, 2500);
+              document.body.removeChild(off);
+            }
+          } catch (err) {
+            console.error('Export error', err);
+            if (document.body.contains(off)) document.body.removeChild(off);
+            showToast('Export failed: ' + (err && err.message ? err.message : String(err)), 4000);
+          }
+        }
+
+        function triggerDownload(blob, filename){
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+
+        // UI event bindings
+        addBtn.addEventListener('click', insertUserMessage);
+        input.addEventListener('keydown', function(e){
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+            e.preventDefault();
+            insertUserMessage();
+          }
+        });
+        sampleBtn.addEventListener('click', insertRandomSample);
+        clearBtn.addEventListener('click', clearMessages);
+
+        exportBtn.addEventListener('click', function(){
+          exportModal.classList.add('show');
+          exportModal.setAttribute('aria-hidden', 'false');
+        });
+        exportCancel.addEventListener('click', function(){
+          exportModal.classList.remove('show');
+          exportModal.setAttribute('aria-hidden', 'true');
+        });
+
+        exportGo.addEventListener('click', function(){
+          const fmt = document.querySelector('input[name="export-format"]:checked').value;
+          const quality = parseFloat(jpgQuality.value);
+          const scale = parseFloat(exportScale.value) || 2;
+          exportModal.classList.remove('show');
+          exportModal.setAttribute('aria-hidden', 'true');
+          exportConversation(fmt, { quality, scale });
+        });
+
+        jpgQuality.addEventListener('input', function(){
+          jpgVal.textContent = Number(jpgQuality.value).toFixed(2);
+        });
+
+        document.addEventListener('keydown', function(e){
+          if (e.key === 'Escape'){
+            if (exportModal.classList.contains('show')){
+              exportModal.classList.remove('show');
+              exportModal.setAttribute('aria-hidden', 'true');
+            }
+          }
+        });
+
+        // Seed demo messages
+        (function seedDemo(){
+          createMessageElement(escapeHtml("Hi — this chat supports LaTeX. Try math mode."), 'receiver', formatTime(new Date(Date.now()-1000*60*8)));
+          if (hasKatex){
+            const ka = katex.renderToString("\\int_0^\\infty e^{-x} dx = 1", { displayMode:false, throwOnError:false });
+            createMessageElement(ka, 'sender', formatTime(new Date(Date.now()-1000*60*6)));
+          } else {
+            createMessageElement('<pre style="margin:0;font-family:monospace;background:rgba(0,0,0,0.02);padding:6px;border-radius:8px;">\\\\int_0^\\\\infty e^{-x} dx = 1</pre>', 'sender', formatTime(new Date(Date.now()-1000*60*6)));
+          }
+          createMessageElement(escapeHtml("Use the Export button to save PNG, JPG, or EPS (raster wrapped)."), 'receiver', formatTime(new Date(Date.now()-1000*60*4)));
+        })();
+
+        // Focus management for modal
+        const exportRadios = exportModal.querySelectorAll('input[name="export-format"]');
+        exportBtn.addEventListener('click', () => {
+          setTimeout(()=> {
+            if (exportRadios[0]) exportRadios[0].focus();
+          }, 120);
+        });
+
+        exportModal.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') e.preventDefault();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
